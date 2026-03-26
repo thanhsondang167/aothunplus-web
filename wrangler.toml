@@ -1,0 +1,8 @@
+name = "aothunplus-web"
+compatibility_date = "2024-03-20"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "aothunplus-db"
+database_id = "ecbcd18c-d763-4494-af5a-8d753efea2a8"
