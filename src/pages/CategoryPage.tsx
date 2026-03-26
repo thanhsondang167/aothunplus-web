@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { ArrowLeft } from 'lucide-react';
 import SEO from '../components/SEO';
 import { useSettings } from '../context/SettingsContext';
+import { CATEGORIES } from '../constants';
 
 interface Product {
   id: number;
@@ -25,7 +26,13 @@ export default function CategoryPage() {
     }
   }, [settings.categorySeo]);
 
-  const category = categoryId ? categoriesData[categoryId] : null;
+  const defaultCategory = CATEGORIES.find(c => c.id === categoryId);
+  const category = (categoryId && defaultCategory) ? {
+    title: categoriesData[categoryId]?.title || defaultCategory.name,
+    description: categoriesData[categoryId]?.description || '',
+    seoContent: categoriesData[categoryId]?.seoContent || ''
+  } : null;
+
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -132,9 +139,41 @@ export default function CategoryPage() {
               initial={{ opacity: 0 }}
               whileInView={{ opacity: 1 }}
               viewport={{ once: true }}
-              className="bg-white p-8 md:p-10 rounded-3xl shadow-sm prose prose-orange max-w-none text-zinc-700"
-              dangerouslySetInnerHTML={{ __html: category.seoContent }}
-            />
+              className="bg-white p-8 md:p-10 rounded-3xl shadow-sm text-zinc-700"
+            >
+              {(() => {
+                try {
+                  const sections = JSON.parse(category.seoContent);
+                  if (Array.isArray(sections)) {
+                    return (
+                      <div className="space-y-12">
+                        {sections.map((section, index) => (
+                          <div key={index} className={`flex flex-col gap-8 ${index % 2 !== 0 ? 'md:flex-row-reverse' : 'md:flex-row'} items-center`}>
+                            <div className="flex-1 space-y-4">
+                              {section.title && <h3 className="text-2xl font-bold text-zinc-900">{section.title}</h3>}
+                              {section.content && <p className="text-lg text-zinc-600 leading-relaxed whitespace-pre-wrap">{section.content}</p>}
+                            </div>
+                            {section.img && (
+                              <div className="flex-1 w-full">
+                                <img src={section.img} alt={section.title || 'Category image'} className="w-full h-auto rounded-2xl shadow-md object-cover" referrerPolicy="no-referrer" />
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  }
+                } catch (e) {
+                  // Fallback to raw HTML
+                }
+                return (
+                  <div 
+                    className="prose prose-orange max-w-none"
+                    dangerouslySetInnerHTML={{ __html: category.seoContent }}
+                  />
+                );
+              })()}
+            </motion.div>
           )}
         </div>
       </div>

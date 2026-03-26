@@ -1,14 +1,30 @@
 import { motion } from 'motion/react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useSettings } from '../context/SettingsContext';
 
 export default function Hero() {
+  const settings = useSettings();
+  let heroData = {
+    badge: 'Xưởng In Áo Phan Thiết',
+    title1: 'In Áo Thun Đẹp',
+    title2: 'Chất Lượng Cao',
+    description: 'Chuyên cung cấp và in ấn áo thun đồng phục, áo lớp, áo nhóm, áo sự kiện với công nghệ in hiện đại, lấy ngay tại Phan Thiết.',
+    backgroundImage: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'
+  };
+
+  try {
+    if (settings.heroSettings) {
+      heroData = { ...heroData, ...JSON.parse(settings.heroSettings) };
+    }
+  } catch (e) {}
+
   return (
     <section id="home" className="relative min-h-screen flex items-center justify-center overflow-hidden pt-32 pb-16">
       {/* Background Image with Overlay */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80"
+          src={heroData.backgroundImage}
           alt="T-shirt printing"
           className="w-full h-full object-cover"
           referrerPolicy="no-referrer"
@@ -24,18 +40,18 @@ export default function Hero() {
           className="max-w-3xl mx-auto space-y-8"
         >
           <span className="inline-block py-1 px-3 rounded-full bg-orange-500/20 text-orange-400 text-sm font-semibold tracking-wider uppercase border border-orange-500/30">
-            Xưởng In Áo Phan Thiết
+            {heroData.badge}
           </span>
           
           <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight leading-tight">
-            In Áo Thun Đẹp <br />
+            {heroData.title1} <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-orange-600">
-              Chất Lượng Cao
+              {heroData.title2}
             </span>
           </h1>
           
           <p className="text-lg md:text-xl text-zinc-300 max-w-2xl mx-auto leading-relaxed">
-            Chuyên cung cấp và in ấn áo thun đồng phục, áo lớp, áo nhóm, áo sự kiện với công nghệ in hiện đại, lấy ngay tại Phan Thiết.
+            {heroData.description}
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">

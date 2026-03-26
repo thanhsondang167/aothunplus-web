@@ -5,4 +5,4 @@ pages_build_output_dir = "dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "aothunplus-db"
-database_id = "ecbcd18c-d763-4494-af5a-8d753efea2a8"
+database_id = "REPLACE_WITH_YOUR_D1_ID"

@@ -14,12 +14,20 @@ interface Settings {
   workingHours: string;
   workflowSteps: string; // JSON string
   categorySeo: string; // JSON string
+  heroSettings: string; // JSON string
 }
 
 export const defaultSettings: Settings = {
   address: '92 Tuyên Quang, Phú Thủy, Phan Thiết, Bình Thuận',
   phone: '0988 682 850',
   workingHours: '8h30 – 20h00 tất cả các ngày trong tuần',
+  heroSettings: JSON.stringify({
+    badge: 'Xưởng In Áo Phan Thiết',
+    title1: 'In Áo Thun Đẹp',
+    title2: 'Chất Lượng Cao',
+    description: 'Chuyên cung cấp và in ấn áo thun đồng phục, áo lớp, áo nhóm, áo sự kiện với công nghệ in hiện đại, lấy ngay tại Phan Thiết.',
+    backgroundImage: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'
+  }),
   categorySeo: JSON.stringify({
     'polo-cong-ty': {
       title: 'Áo Polo Công Ty, Quán Ăn',

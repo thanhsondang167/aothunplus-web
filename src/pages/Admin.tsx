@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Image as ImageIcon, Check, X, LogIn, Settings, Package, Star, Upload, ArrowUp, ArrowDown } from 'lucide-react';
+import { CATEGORIES as categories } from '../constants';
 
 interface Product {
   id: number;
@@ -34,15 +35,6 @@ interface WorkflowStep {
   color: string;
   img?: string;
 }
-
-const categories = [
-  { id: 'polo-cong-ty', name: 'Áo Polo Công Ty, Quán Ăn' },
-  { id: 'polo-3d-hawaii', name: 'Áo Polo In 3D Hawaii' },
-  { id: 'polo-3d-doanh-nghiep', name: 'Áo Polo In 3D Doanh Nghiệp' },
-  { id: 'ao-thun-co-tron', name: 'Áo Thun Cổ Tròn In Lấy Ngay' },
-  { id: 'ao-lop-nhom', name: 'Áo Lớp, Nhóm, Teambuilding' },
-  { id: 'in-ao-khach-mang-den', name: 'Nhận In Áo Khách Mang Đến' },
-];
 
 import { defaultSettings } from '../context/SettingsContext';
 
@@ -374,6 +366,35 @@ export default function Admin() {
     });
   };
 
+  const uploadGenericImage = async (originalFile: File, namePrefix: string): Promise<string | null> => {
+    setUploading(true);
+    try {
+      const file = await compressImage(originalFile);
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('productName', namePrefix);
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      
+      if (res.ok) {
+        return data.url;
+      } else {
+        alert(`Lỗi khi tải ảnh lên: ${data.error}`);
+        return null;
+      }
+    } catch (error) {
+      console.error('Lỗi upload ảnh:', error);
+      alert('Đã xảy ra lỗi khi tải ảnh lên.');
+      return null;
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const uploadFile = async (originalFile: File, item: Product | NewsArticle, isNews = false) => {
     setUploading(true);
     try {
@@ -568,6 +589,14 @@ export default function Admin() {
             <Settings size={18} />
             Cài Đặt Chung
           </button>
+          <button
+            onClick={() => setActiveTab('home')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
+              activeTab === 'home' ? 'bg-white text-orange-500 shadow-sm' : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50'
+            }`}
+          >
+            Trang Chủ
+          </button>
           <div className="w-px bg-zinc-300 mx-1 my-2"></div>
           <button
             onClick={() => setActiveTab('products')}
@@ -593,14 +622,6 @@ export default function Admin() {
             }`}
           >
             Quy Trình
-          </button>
-          <button
-            onClick={() => setActiveTab('categorySeo')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
-              activeTab === 'categorySeo' ? 'bg-white text-orange-500 shadow-sm' : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50'
-            }`}
-          >
-            Nội dung Danh mục
           </button>
           {categories.map(category => (
             <button
@@ -825,10 +846,10 @@ export default function Admin() {
           </div>
         )}
 
-        {activeTab === 'categorySeo' && (
+        {activeTab === 'home' && (
           <div className="bg-white rounded-xl shadow-sm border border-zinc-200 p-6">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold text-zinc-900">Nội dung SEO Danh mục</h2>
+              <h2 className="text-xl font-bold text-zinc-900">Quản Lý Trang Chủ</h2>
               <button
                 onClick={handleSaveSettings}
                 disabled={savingSettings}
@@ -839,15 +860,247 @@ export default function Admin() {
             </div>
             
             <div className="space-y-8">
-              {categories.map(category => {
-                let catData: any = {};
-                try {
-                  catData = JSON.parse(settings.categorySeo || '{}')[category.id] || {};
-                } catch (e) {}
+              <div className="p-4 bg-zinc-50 rounded-lg border border-zinc-200">
+                <h3 className="text-lg font-bold text-zinc-900 mb-4">Phần Banner (Hero)</h3>
+                <div className="space-y-4">
+                  {(() => {
+                    let heroData: any = {};
+                    try {
+                      heroData = JSON.parse(settings.heroSettings || '{}');
+                    } catch (e) {}
+                    return (
+                      <>
+                        <div>
+                          <label className="block text-sm font-medium text-zinc-700 mb-1">Hình nền (URL)</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={heroData.backgroundImage || ''}
+                              onChange={(e) => {
+                                const newData = { ...heroData, backgroundImage: e.target.value };
+                                setSettings({ ...settings, heroSettings: JSON.stringify(newData) });
+                              }}
+                              onPaste={async (e) => {
+                                const items = e.clipboardData?.items;
+                                if (!items) return;
+                                for (let i = 0; i < items.length; i++) {
+                                  if (items[i].type.indexOf('image') !== -1) {
+                                    e.preventDefault();
+                                    const file = items[i].getAsFile();
+                                    if (file) {
+                                      const url = await uploadGenericImage(file, 'hero-bg');
+                                      if (url) {
+                                        const newData = { ...heroData, backgroundImage: url };
+                                        setSettings({ ...settings, heroSettings: JSON.stringify(newData) });
+                                      }
+                                    }
+                                    break;
+                                  }
+                                }
+                              }}
+                              className="flex-1 px-4 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
+                              placeholder="Nhập URL hoặc Ctrl+V để dán ảnh"
+                            />
+                            <label className="flex items-center justify-center px-4 py-2 bg-zinc-100 border border-zinc-300 rounded-lg cursor-pointer hover:bg-zinc-200 transition-colors whitespace-nowrap">
+                              <span className="text-sm font-medium text-zinc-700">{uploading ? 'Đang tải...' : 'Tải ảnh lên'}</span>
+                              <input
+                                type="file"
+                                className="hidden"
+                                accept="image/*"
+                                disabled={uploading}
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) {
+                                    const url = await uploadGenericImage(file, 'hero-bg');
+                                    if (url) {
+                                      const newData = { ...heroData, backgroundImage: url };
+                                      setSettings({ ...settings, heroSettings: JSON.stringify(newData) });
+                                    }
+                                  }
+                                }}
+                              />
+                            </label>
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-zinc-700 mb-1">Badge (Nhãn nhỏ)</label>
+                          <input
+                            type="text"
+                            value={heroData.badge || ''}
+                            onChange={(e) => {
+                              const newData = { ...heroData, badge: e.target.value };
+                              setSettings({ ...settings, heroSettings: JSON.stringify(newData) });
+                            }}
+                            className="w-full px-4 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-zinc-700 mb-1">Tiêu đề chính 1</label>
+                            <input
+                              type="text"
+                              value={heroData.title1 || ''}
+                              onChange={(e) => {
+                                const newData = { ...heroData, title1: e.target.value };
+                                setSettings({ ...settings, heroSettings: JSON.stringify(newData) });
+                              }}
+                              className="w-full px-4 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-zinc-700 mb-1">Tiêu đề chính 2 (Màu cam)</label>
+                            <input
+                              type="text"
+                              value={heroData.title2 || ''}
+                              onChange={(e) => {
+                                const newData = { ...heroData, title2: e.target.value };
+                                setSettings({ ...settings, heroSettings: JSON.stringify(newData) });
+                              }}
+                              className="w-full px-4 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-zinc-700 mb-1">Mô tả</label>
+                          <textarea
+                            value={heroData.description || ''}
+                            onChange={(e) => {
+                              const newData = { ...heroData, description: e.target.value };
+                              setSettings({ ...settings, heroSettings: JSON.stringify(newData) });
+                            }}
+                            className="w-full px-4 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none h-24"
+                          />
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              <div className="p-4 bg-zinc-50 rounded-lg border border-zinc-200">
+                <h3 className="text-lg font-bold text-zinc-900 mb-4">Hình ảnh Đại diện Danh mục (Trên Trang Chủ)</h3>
+                <div className="space-y-6">
+                  {categories.map(category => {
+                    let catData: any = {};
+                    try {
+                      catData = JSON.parse(settings.categorySeo || '{}')[category.id] || {};
+                    } catch (e) {}
+                    
+                    return (
+                      <div key={category.id} className="border-b border-zinc-200 pb-4 last:border-0 last:pb-0">
+                        <h4 className="font-medium text-zinc-800 mb-2">{category.name}</h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-xs font-medium text-zinc-500 mb-1">Hình ảnh (URL)</label>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={catData.image || ''}
+                                onChange={(e) => {
+                                  try {
+                                    const allData = JSON.parse(settings.categorySeo || '{}');
+                                    if (!allData[category.id]) allData[category.id] = {};
+                                    allData[category.id].image = e.target.value;
+                                    setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                                  } catch (err) {}
+                                }}
+                                onPaste={async (e) => {
+                                  const items = e.clipboardData?.items;
+                                  if (!items) return;
+                                  for (let i = 0; i < items.length; i++) {
+                                    if (items[i].type.indexOf('image') !== -1) {
+                                      e.preventDefault();
+                                      const file = items[i].getAsFile();
+                                      if (file) {
+                                        const url = await uploadGenericImage(file, `cat-${category.id}`);
+                                        if (url) {
+                                          try {
+                                            const allData = JSON.parse(settings.categorySeo || '{}');
+                                            if (!allData[category.id]) allData[category.id] = {};
+                                            allData[category.id].image = url;
+                                            setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                                          } catch (err) {}
+                                        }
+                                      }
+                                      break;
+                                    }
+                                  }
+                                }}
+                                className="flex-1 px-3 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm"
+                                placeholder="Để trống để dùng ảnh mặc định (Hỗ trợ Ctrl+V)"
+                              />
+                              <label className="flex items-center justify-center px-3 py-2 bg-zinc-100 border border-zinc-300 rounded-lg cursor-pointer hover:bg-zinc-200 transition-colors whitespace-nowrap">
+                                <span className="text-xs font-medium text-zinc-700">{uploading ? 'Đang tải...' : 'Tải lên'}</span>
+                                <input
+                                  type="file"
+                                  className="hidden"
+                                  accept="image/*"
+                                  disabled={uploading}
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                      const url = await uploadGenericImage(file, `cat-${category.id}`);
+                                      if (url) {
+                                        try {
+                                          const allData = JSON.parse(settings.categorySeo || '{}');
+                                          if (!allData[category.id]) allData[category.id] = {};
+                                          allData[category.id].image = url;
+                                          setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                                        } catch (err) {}
+                                      }
+                                    }
+                                  }}
+                                />
+                              </label>
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-zinc-500 mb-1">Mô tả ngắn (Trên trang chủ)</label>
+                            <textarea
+                              value={catData.description || ''}
+                              onChange={(e) => {
+                                try {
+                                  const allData = JSON.parse(settings.categorySeo || '{}');
+                                  if (!allData[category.id]) allData[category.id] = {};
+                                  allData[category.id].description = e.target.value;
+                                  setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                                } catch (err) {}
+                              }}
+                              className="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm h-10"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab !== 'settings' && activeTab !== 'news' && activeTab !== 'workflow' && activeTab !== 'home' && (
+          <>
+            {activeTab !== 'products' && (
+              <div className="bg-white rounded-xl shadow-sm border border-zinc-200 p-6 mb-8">
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-xl font-bold text-zinc-900">Nội dung Trang {categories.find(c => c.id === activeTab)?.name}</h2>
+                  <button
+                    onClick={handleSaveSettings}
+                    disabled={savingSettings}
+                    className="flex items-center gap-2 bg-orange-500 text-white px-6 py-2 rounded-lg font-bold hover:bg-orange-600 transition-colors disabled:opacity-50"
+                  >
+                    {savingSettings ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                  </button>
+                </div>
                 
-                return (
-                  <div key={category.id} className="p-4 bg-zinc-50 rounded-lg border border-zinc-200">
-                    <h3 className="text-lg font-bold text-zinc-900 mb-4">{category.name}</h3>
+                {(() => {
+                  let catData: any = {};
+                  try {
+                    catData = JSON.parse(settings.categorySeo || '{}')[activeTab] || {};
+                  } catch (e) {}
+                  
+                  return (
                     <div className="space-y-4">
                       <div>
                         <label className="block text-sm font-medium text-zinc-700 mb-1">Tiêu đề (Title)</label>
@@ -857,8 +1110,8 @@ export default function Admin() {
                           onChange={(e) => {
                             try {
                               const allData = JSON.parse(settings.categorySeo || '{}');
-                              if (!allData[category.id]) allData[category.id] = {};
-                              allData[category.id].title = e.target.value;
+                              if (!allData[activeTab]) allData[activeTab] = {};
+                              allData[activeTab].title = e.target.value;
                               setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
                             } catch (err) {}
                           }}
@@ -872,8 +1125,8 @@ export default function Admin() {
                           onChange={(e) => {
                             try {
                               const allData = JSON.parse(settings.categorySeo || '{}');
-                              if (!allData[category.id]) allData[category.id] = {};
-                              allData[category.id].description = e.target.value;
+                              if (!allData[activeTab]) allData[activeTab] = {};
+                              allData[activeTab].description = e.target.value;
                               setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
                             } catch (err) {}
                           }}
@@ -881,30 +1134,181 @@ export default function Admin() {
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-zinc-700 mb-1">Nội dung SEO (HTML)</label>
-                        <textarea
-                          value={catData.seoContent || ''}
-                          onChange={(e) => {
+                        <div className="flex justify-between items-center mb-2">
+                          <label className="block text-sm font-medium text-zinc-700">Nội dung chi tiết (Các đoạn)</label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              try {
+                                const allData = JSON.parse(settings.categorySeo || '{}');
+                                if (!allData[activeTab]) allData[activeTab] = {};
+                                let sections = [];
+                                try {
+                                  sections = JSON.parse(allData[activeTab].seoContent || '[]');
+                                  if (!Array.isArray(sections)) sections = [];
+                                } catch (e) {
+                                  sections = [];
+                                }
+                                sections.push({ title: '', content: '', img: '' });
+                                allData[activeTab].seoContent = JSON.stringify(sections);
+                                setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                              } catch (err) {}
+                            }}
+                            className="flex items-center gap-2 text-sm bg-orange-100 text-orange-600 px-3 py-1.5 rounded-lg font-medium hover:bg-orange-200 transition-colors"
+                          >
+                            <Plus size={16} />
+                            Thêm đoạn
+                          </button>
+                        </div>
+                        
+                        <div className="space-y-4">
+                          {(() => {
+                            let sections: any[] = [];
                             try {
-                              const allData = JSON.parse(settings.categorySeo || '{}');
-                              if (!allData[category.id]) allData[category.id] = {};
-                              allData[category.id].seoContent = e.target.value;
-                              setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
-                            } catch (err) {}
-                          }}
-                          className="w-full px-4 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none h-48 font-mono text-sm"
-                        />
+                              sections = JSON.parse(catData.seoContent || '[]');
+                              if (!Array.isArray(sections)) sections = [];
+                            } catch (e) {
+                              // Fallback for old HTML content
+                              if (catData.seoContent) {
+                                sections = [{ title: 'Nội dung cũ', content: catData.seoContent, img: '' }];
+                              }
+                            }
+                            
+                            if (sections.length === 0) {
+                              return <div className="text-sm text-zinc-500 italic p-4 bg-zinc-50 rounded-lg border border-zinc-200 text-center">Chưa có nội dung chi tiết. Hãy thêm đoạn mới!</div>;
+                            }
+                            
+                            return sections.map((section, index) => (
+                              <div key={index} className="p-4 border border-zinc-200 rounded-xl bg-zinc-50 relative">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    try {
+                                      const allData = JSON.parse(settings.categorySeo || '{}');
+                                      const newSections = [...sections];
+                                      newSections.splice(index, 1);
+                                      allData[activeTab].seoContent = JSON.stringify(newSections);
+                                      setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                                    } catch (err) {}
+                                  }}
+                                  className="absolute top-2 right-2 p-1.5 text-red-500 hover:bg-red-100 rounded-lg transition-colors"
+                                  title="Xóa đoạn này"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+                                  <div className="space-y-4">
+                                    <div>
+                                      <label className="block text-xs font-medium text-zinc-500 mb-1">Tiêu đề đoạn</label>
+                                      <input
+                                        type="text"
+                                        value={section.title}
+                                        onChange={(e) => {
+                                          try {
+                                            const allData = JSON.parse(settings.categorySeo || '{}');
+                                            const newSections = [...sections];
+                                            newSections[index].title = e.target.value;
+                                            allData[activeTab].seoContent = JSON.stringify(newSections);
+                                            setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                                          } catch (err) {}
+                                        }}
+                                        className="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm"
+                                        placeholder="Ví dụ: Chất liệu vải cao cấp..."
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="block text-xs font-medium text-zinc-500 mb-1">Nội dung đoạn</label>
+                                      <textarea
+                                        value={section.content}
+                                        onChange={(e) => {
+                                          try {
+                                            const allData = JSON.parse(settings.categorySeo || '{}');
+                                            const newSections = [...sections];
+                                            newSections[index].content = e.target.value;
+                                            allData[activeTab].seoContent = JSON.stringify(newSections);
+                                            setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                                          } catch (err) {}
+                                        }}
+                                        rows={4}
+                                        className="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm resize-none"
+                                        placeholder="Mô tả chi tiết..."
+                                      />
+                                    </div>
+                                  </div>
+                                  
+                                  <div>
+                                    <label className="block text-xs font-medium text-zinc-500 mb-1">Hình ảnh minh họa</label>
+                                    <div className="flex flex-col gap-2">
+                                      <div className="relative w-full h-32 bg-zinc-100 rounded-lg flex flex-col items-center justify-center overflow-hidden border border-zinc-200 group">
+                                        {section.img ? (
+                                          <img src={section.img} alt="Preview" className="w-full h-full object-cover" />
+                                        ) : (
+                                          <ImageIcon className="text-zinc-300 mb-2" size={24} />
+                                        )}
+                                        <label className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
+                                          <span className="text-white text-sm font-medium">{uploading ? 'Đang tải...' : 'Tải ảnh lên'}</span>
+                                          <span className="text-zinc-300 text-xs mt-1">hoặc Ctrl+V</span>
+                                          <input 
+                                            type="file" 
+                                            className="hidden" 
+                                            accept="image/*" 
+                                            onChange={async (e) => {
+                                              const file = e.target.files?.[0];
+                                              if (!file) return;
+                                              setUploading(true);
+                                              try {
+                                                const formData = new FormData();
+                                                formData.append('file', file);
+                                                const res = await fetch('/api/upload', { method: 'POST', body: formData });
+                                                if (!res.ok) throw new Error('Upload failed');
+                                                const data = await res.json();
+                                                
+                                                const allData = JSON.parse(settings.categorySeo || '{}');
+                                                const newSections = [...sections];
+                                                newSections[index].img = data.url;
+                                                allData[activeTab].seoContent = JSON.stringify(newSections);
+                                                setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                                              } catch (error) {
+                                                console.error('Upload error:', error);
+                                                alert('Lỗi tải ảnh lên');
+                                              } finally {
+                                                setUploading(false);
+                                              }
+                                            }} 
+                                            disabled={uploading} 
+                                          />
+                                        </label>
+                                      </div>
+                                      <input
+                                        type="text"
+                                        value={section.img}
+                                        onChange={(e) => {
+                                          try {
+                                            const allData = JSON.parse(settings.categorySeo || '{}');
+                                            const newSections = [...sections];
+                                            newSections[index].img = processImageUrl(e.target.value);
+                                            allData[activeTab].seoContent = JSON.stringify(newSections);
+                                            setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                                          } catch (err) {}
+                                        }}
+                                        className="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm"
+                                        placeholder="Hoặc dán URL ảnh vào đây..."
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            ));
+                          })()}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+                  );
+                })()}
+              </div>
+            )}
 
-        {activeTab !== 'settings' && activeTab !== 'news' && activeTab !== 'workflow' && activeTab !== 'categorySeo' && (
-          <>
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-bold text-zinc-900">
                 {activeTab === 'products' ? 'Tất cả sản phẩm' : `Sản phẩm: ${categories.find(c => c.id === activeTab)?.name}`}

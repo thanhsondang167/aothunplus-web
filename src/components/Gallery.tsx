@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
+import { CATEGORIES } from '../constants';
 
 interface Product {
   id: number;
@@ -8,15 +9,6 @@ interface Product {
   img: string;
   category: string;
 }
-
-const categoriesData: Record<string, string> = {
-  'polo-cong-ty': 'Áo Polo Công Ty, Quán Ăn',
-  'polo-3d-hawaii': 'Áo Polo In 3D Hawaii',
-  'polo-3d-doanh-nghiep': 'Áo Polo In 3D Doanh Nghiệp',
-  'ao-thun-co-tron': 'Áo Thun Cổ Tròn In Lấy Ngay',
-  'ao-lop-nhom': 'Áo Lớp, Nhóm, Teambuilding',
-  'in-ao-khach-mang-den': 'Nhận In Áo Khách Mang Đến'
-};
 
 export default function Gallery() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -76,7 +68,7 @@ export default function Gallery() {
                 </div>
                 <div className="absolute inset-0 bg-gradient-to-t from-zinc-900/90 via-zinc-900/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-6">
                   <span className="text-orange-400 text-sm font-bold tracking-wider uppercase mb-2 transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
-                    {categoriesData[product.category] || product.category}
+                    {CATEGORIES.find(c => c.id === product.category)?.name || product.category}
                   </span>
                   <h4 className="text-2xl font-bold text-white mb-2 transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300 delay-75">
                     {product.title}

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Menu, X, Phone, Clock } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
+import { CATEGORIES } from '../constants';
 
 export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -24,14 +25,17 @@ export default function Navbar() {
     { name: 'Liên hệ', href: '/lien-he' },
   ];
 
+  let categorySeoData: any = {};
+  try {
+    categorySeoData = JSON.parse(settings.categorySeo || '{}');
+  } catch (e) {}
+
   const mainLinks = [
     { name: 'Trang chủ', href: '/' },
-    { name: 'Áo Polo Công Ty', href: '/danh-muc/polo-cong-ty' },
-    { name: 'Áo Polo In 3D Hawaii', href: '/danh-muc/polo-3d-hawaii' },
-    { name: 'Áo Polo In 3D Doanh Nghiệp', href: '/danh-muc/polo-3d-doanh-nghiep' },
-    { name: 'Áo Cổ Tròn', href: '/danh-muc/ao-thun-co-tron' },
-    { name: 'Áo Lớp', href: '/danh-muc/ao-lop-nhom' },
-    { name: 'In Áo Khách Mang Đến', href: '/danh-muc/in-ao-khach-mang-den' },
+    ...CATEGORIES.map(cat => ({
+      name: categorySeoData[cat.id]?.title || cat.name,
+      href: `/danh-muc/${cat.id}`
+    }))
   ];
 
   const isHome = location.pathname === '/';

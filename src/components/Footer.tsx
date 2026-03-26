@@ -1,9 +1,16 @@
 import { Facebook, Instagram, Twitter, MapPin, Phone, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
+import { CATEGORIES } from '../constants';
 
 export default function Footer() {
   const settings = useSettings();
+  
+  let categorySeoData: any = {};
+  try {
+    categorySeoData = JSON.parse(settings.categorySeo || '{}');
+  } catch (e) {}
+
   return (
     <footer className="bg-zinc-900 text-zinc-300 py-16 border-t border-zinc-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -47,12 +54,13 @@ export default function Footer() {
           <div>
             <h4 className="text-white font-bold text-lg mb-6">Dịch Vụ</h4>
             <ul className="space-y-4">
-              <li><Link to="/danh-muc/polo-cong-ty" className="hover:text-orange-500 transition-colors">Áo Polo Công Ty</Link></li>
-              <li><Link to="/danh-muc/polo-3d-hawaii" className="hover:text-orange-500 transition-colors">Áo Polo In 3D Hawaii</Link></li>
-              <li><Link to="/danh-muc/polo-3d-doanh-nghiep" className="hover:text-orange-500 transition-colors">Áo Polo In 3D Doanh Nghiệp</Link></li>
-              <li><Link to="/danh-muc/ao-thun-co-tron" className="hover:text-orange-500 transition-colors">Áo Thun Cổ Tròn</Link></li>
-              <li><Link to="/danh-muc/ao-lop-nhom" className="hover:text-orange-500 transition-colors">Áo Lớp, Nhóm</Link></li>
-              <li><Link to="/danh-muc/in-ao-khach-mang-den" className="hover:text-orange-500 transition-colors">In Áo Khách Mang Đến</Link></li>
+              {CATEGORIES.map(cat => (
+                <li key={cat.id}>
+                  <Link to={`/danh-muc/${cat.id}`} className="hover:text-orange-500 transition-colors">
+                    {categorySeoData[cat.id]?.title || cat.name}
+                  </Link>
+                </li>
+              ))}
               <li><Link to="/tin-tuc" className="hover:text-orange-500 transition-colors">Tin Tức & Kinh Nghiệm</Link></li>
             </ul>
           </div>

@@ -1,9 +1,11 @@
 import { motion } from 'motion/react';
 import { Briefcase, Users, Shirt, Image as ImageIcon, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useSettings } from '../context/SettingsContext';
 
-const services = [
+const defaultServices = [
   {
+    id: 'polo-cong-ty',
     title: 'Áo Polo Công Ty, Quán Ăn',
     description: 'Mang trong mình vẻ lịch lãm và chuyên nghiệp, áo polo đồng phục là sự lựa chọn hoàn hảo cho các doanh nghiệp, quán ăn, cửa hàng.',
     icon: Briefcase,
@@ -12,6 +14,7 @@ const services = [
     image: 'https://images.unsplash.com/photo-1582719188393-bb71ca45dbb9?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
   },
   {
+    id: 'polo-3d-hawaii',
     title: 'Áo Polo In 3D Hawaii',
     description: 'Khám phá sự mới mẻ và độc đáo với mẫu áo polo in 3D theo phong cách Hawaii – một sự kết hợp đầy màu sắc giữa phóng khoáng và hiện đại.',
     icon: ImageIcon,
@@ -20,6 +23,7 @@ const services = [
     image: 'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
   },
   {
+    id: 'polo-3d-doanh-nghiep',
     title: 'Áo Polo In 3D Doanh Nghiệp',
     description: 'Sự lựa chọn đẳng cấp và hiện đại cho doanh nghiệp, công ty và sự kiện. Mỗi chiếc áo trở thành một tác phẩm nghệ thuật độc đáo.',
     icon: Shirt,
@@ -28,6 +32,7 @@ const services = [
     image: 'https://images.unsplash.com/photo-1556761175-5973dc0f32d7?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
   },
   {
+    id: 'ao-thun-co-tron',
     title: 'Áo Thun Cổ Tròn In Lấy Ngay',
     description: 'Áo du lịch, gia đình, cặp đôi. In nhanh chóng, chất lượng sắc nét, đáp ứng nhu cầu cần gấp của bạn.',
     icon: Zap,
@@ -36,6 +41,7 @@ const services = [
     image: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
   },
   {
+    id: 'ao-lop-nhom',
     title: 'Áo Lớp, Nhóm, Teambuilding',
     description: 'Thiết kế trẻ trung, năng động, thể hiện tinh thần đoàn kết của tập thể. Chất vải thoáng mát, thoải mái vận động.',
     icon: Users,
@@ -44,6 +50,7 @@ const services = [
     image: 'https://images.unsplash.com/photo-1529374255404-311a2a4f1fd9?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
   },
   {
+    id: 'in-ao-khach-mang-den',
     title: 'Nhận In Áo Khách Mang Đến',
     description: 'Nhận in gia công lên mọi loại áo khách hàng mang đến. Chỉ từ 1 áo cũng nhận in, áp dụng mọi công nghệ in hiện đại.',
     icon: Shirt,
@@ -54,6 +61,23 @@ const services = [
 ];
 
 export default function Services() {
+  const settings = useSettings();
+  
+  const services = defaultServices.map(service => {
+    try {
+      const catData = JSON.parse(settings.categorySeo || '{}')[service.id];
+      if (catData) {
+        return {
+          ...service,
+          title: catData.title || service.title,
+          description: catData.description || service.description,
+          image: catData.image || service.image
+        };
+      }
+    } catch (e) {}
+    return service;
+  });
+
   return (
     <section id="services" className="py-24 bg-zinc-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
