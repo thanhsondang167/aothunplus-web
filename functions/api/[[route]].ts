@@ -21,24 +21,102 @@ function arrayBufferToBase64(buffer: ArrayBuffer) {
 
 // --- Settings Routes ---
 app.get('/settings', async (c) => {
-  const { results } = await c.env.DB.prepare('SELECT * FROM settings').all()
-  const settingsObj = results.reduce((acc: any, curr: any) => {
-    acc[curr.key] = curr.value
-    return acc
-  }, {})
-  return c.json(settingsObj)
+  try {
+    const { results } = await c.env.DB.prepare('SELECT * FROM settings').all()
+    const settingsObj: any = {}
+    const categorySeoObj: any = {}
+    const workflowStepsArr: any[] = []
+    
+    for (const curr of (results as any[])) {
+      if (curr.key.startsWith('categorySeo_')) {
+        const catId = curr.key.replace('categorySeo_', '');
+        try {
+          categorySeoObj[catId] = JSON.parse(curr.value);
+        } catch (e) {
+          console.error(`Failed to parse categorySeo for ${catId}`);
+        }
+      } else if (curr.key.startsWith('workflowStep_')) {
+        const index = parseInt(curr.key.replace('workflowStep_', ''));
+        try {
+          workflowStepsArr[index] = JSON.parse(curr.value);
+        } catch (e) {
+          console.error(`Failed to parse workflowStep at index ${index}`);
+        }
+      } else {
+        settingsObj[curr.key] = curr.value
+      }
+    }
+    
+    if (Object.keys(categorySeoObj).length > 0) {
+      settingsObj.categorySeo = JSON.stringify(categorySeoObj);
+    }
+    
+    if (workflowStepsArr.length > 0) {
+      // Filter out any empty slots if they exist
+      settingsObj.workflowSteps = JSON.stringify(workflowStepsArr.filter(Boolean));
+    }
+    
+    return c.json(settingsObj)
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500)
+  }
 })
 
 app.put('/settings', async (c) => {
-  const settings = await c.req.json()
-  const stmts = []
-  for (const [key, value] of Object.entries(settings)) {
-    stmts.push(
-      c.env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?').bind(key, value, value)
-    )
+  try {
+    const settings = await c.req.json()
+    const stmts = []
+    
+    for (const [key, value] of Object.entries(settings)) {
+      if (key === 'categorySeo' && typeof value === 'string') {
+        try {
+          const categorySeoObj = JSON.parse(value);
+          for (const [catId, catData] of Object.entries(categorySeoObj)) {
+            const catKey = `categorySeo_${catId}`;
+            const catValue = JSON.stringify(catData);
+            stmts.push(
+              c.env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?').bind(catKey, catValue, catValue)
+            )
+          }
+        } catch (e) {
+          console.error('Failed to parse categorySeo during save');
+        }
+      } else if (key === 'workflowSteps' && typeof value === 'string') {
+        try {
+          const workflowStepsArr = JSON.parse(value);
+          if (Array.isArray(workflowStepsArr)) {
+            // First, delete all existing workflow steps to handle deletions
+            stmts.push(
+              c.env.DB.prepare("DELETE FROM settings WHERE key LIKE 'workflowStep_%'")
+            );
+            // Then insert the new ones
+            workflowStepsArr.forEach((step, index) => {
+              const stepKey = `workflowStep_${index}`;
+              const stepValue = JSON.stringify(step);
+              stmts.push(
+                c.env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?').bind(stepKey, stepValue, stepValue)
+              )
+            });
+          }
+        } catch (e) {
+          console.error('Failed to parse workflowSteps during save');
+        }
+      } else {
+        stmts.push(
+          c.env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?').bind(key, value, value)
+        )
+      }
+    }
+    
+    // Execute sequentially to avoid 1MB batch limit
+    for (const stmt of stmts) {
+      await stmt.run();
+    }
+    
+    return c.json({ success: true })
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500)
   }
-  await c.env.DB.batch(stmts)
-  return c.json({ success: true })
 })
 
 // --- Products Routes ---

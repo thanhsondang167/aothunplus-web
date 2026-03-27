@@ -20,7 +20,7 @@ export default function Gallery() {
         const res = await fetch('/api/products?isFeatured=true');
         const data = await res.json();
         // Show up to 18 products on the homepage
-        setProducts(data.slice(0, 18));
+        setProducts((data as any[]).slice(0, 18));
       } catch (error) {
         console.error('Failed to fetch products:', error);
       } finally {

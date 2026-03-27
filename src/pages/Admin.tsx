@@ -161,7 +161,7 @@ export default function Admin() {
         fetch('/api/news')
       ]);
       const productsData = await productsRes.json();
-      const settingsData = await settingsRes.json();
+      const settingsData: any = await settingsRes.json();
       const newsData = await newsRes.json();
       
       setProducts(productsData);
@@ -283,7 +283,7 @@ export default function Admin() {
           setIsAddingNews(false);
           setEditingNews(null);
         } else {
-          const data = await res.json();
+          const data: any = await res.json();
           alert(data.error || 'Lỗi khi thêm bài viết');
         }
       } else {
@@ -296,7 +296,7 @@ export default function Admin() {
           fetchNews();
           setEditingNews(null);
         } else {
-          const data = await res.json();
+          const data: any = await res.json();
           alert(data.error || 'Lỗi khi cập nhật bài viết');
         }
       }
@@ -350,15 +350,15 @@ export default function Admin() {
 
           canvas.toBlob((blob) => {
             if (blob) {
-              const newFile = new File([blob], file.name, {
-                type: 'image/jpeg',
+              const newFile = new File([blob], file.name.replace(/\.[^/.]+$/, "") + ".webp", {
+                type: 'image/webp',
                 lastModified: Date.now(),
               });
               resolve(newFile);
             } else {
               reject(new Error('Canvas to Blob failed'));
             }
-          }, 'image/jpeg', 0.85);
+          }, 'image/webp', 0.8);
         };
         img.onerror = (error) => reject(error);
       };
@@ -378,7 +378,7 @@ export default function Admin() {
         method: 'POST',
         body: formData,
       });
-      const data = await res.json();
+      const data: any = await res.json();
       
       if (res.ok) {
         return data.url;
@@ -407,7 +407,7 @@ export default function Admin() {
         method: 'POST',
         body: formData,
       });
-      const data = await res.json();
+      const data: any = await res.json();
       
       if (res.ok) {
         if (isNews) {
@@ -825,13 +825,51 @@ export default function Admin() {
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-zinc-500 mb-1">Hình ảnh (URL)</label>
-                        <input
-                          type="text"
-                          value={step.img || ''}
-                          onChange={(e) => handleUpdateWorkflowStep(index, 'img', e.target.value)}
-                          className="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
-                          placeholder="https://..."
-                        />
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={step.img || ''}
+                            onChange={(e) => handleUpdateWorkflowStep(index, 'img', e.target.value)}
+                            onPaste={async (e) => {
+                              const items = e.clipboardData?.items;
+                              if (!items) return;
+                              for (let i = 0; i < items.length; i++) {
+                                if (items[i].type.indexOf('image') !== -1) {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  const file = items[i].getAsFile();
+                                  if (file) {
+                                    const url = await uploadGenericImage(file, `workflow_${index}`);
+                                    if (url) {
+                                      handleUpdateWorkflowStep(index, 'img', url);
+                                    }
+                                  }
+                                  break;
+                                }
+                              }
+                            }}
+                            className="flex-1 px-3 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
+                            placeholder="https://..."
+                          />
+                          <label className="flex items-center justify-center px-4 py-2 bg-zinc-100 border border-zinc-300 rounded-lg cursor-pointer hover:bg-zinc-200 transition-colors text-sm text-zinc-700 whitespace-nowrap">
+                            <span>Tải ảnh lên</span>
+                            <input 
+                              type="file" 
+                              accept="image/*" 
+                              className="hidden" 
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  const url = await uploadGenericImage(file, `workflow_${index}`);
+                                  if (url) {
+                                    handleUpdateWorkflowStep(index, 'img', url);
+                                  }
+                                }
+                              }} 
+                              disabled={uploading} 
+                            />
+                          </label>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -886,6 +924,7 @@ export default function Admin() {
                                 for (let i = 0; i < items.length; i++) {
                                   if (items[i].type.indexOf('image') !== -1) {
                                     e.preventDefault();
+                                    e.stopPropagation();
                                     const file = items[i].getAsFile();
                                     if (file) {
                                       const url = await uploadGenericImage(file, 'hero-bg');
@@ -1010,6 +1049,7 @@ export default function Admin() {
                                   for (let i = 0; i < items.length; i++) {
                                     if (items[i].type.indexOf('image') !== -1) {
                                       e.preventDefault();
+                                      e.stopPropagation();
                                       const file = items[i].getAsFile();
                                       if (file) {
                                         const url = await uploadGenericImage(file, `cat-${category.id}`);
@@ -1256,24 +1296,15 @@ export default function Admin() {
                                             onChange={async (e) => {
                                               const file = e.target.files?.[0];
                                               if (!file) return;
-                                              setUploading(true);
-                                              try {
-                                                const formData = new FormData();
-                                                formData.append('file', file);
-                                                const res = await fetch('/api/upload', { method: 'POST', body: formData });
-                                                if (!res.ok) throw new Error('Upload failed');
-                                                const data = await res.json();
-                                                
-                                                const allData = JSON.parse(settings.categorySeo || '{}');
-                                                const newSections = [...sections];
-                                                newSections[index].img = data.url;
-                                                allData[activeTab].seoContent = JSON.stringify(newSections);
-                                                setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
-                                              } catch (error) {
-                                                console.error('Upload error:', error);
-                                                alert('Lỗi tải ảnh lên');
-                                              } finally {
-                                                setUploading(false);
+                                              const url = await uploadGenericImage(file, `cat_seo_${activeTab}_${index}`);
+                                              if (url) {
+                                                try {
+                                                  const allData = JSON.parse(settings.categorySeo || '{}');
+                                                  const newSections = [...sections];
+                                                  newSections[index].img = url;
+                                                  allData[activeTab].seoContent = JSON.stringify(newSections);
+                                                  setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                                                } catch (err) {}
                                               }
                                             }} 
                                             disabled={uploading} 
@@ -1291,6 +1322,30 @@ export default function Admin() {
                                             allData[activeTab].seoContent = JSON.stringify(newSections);
                                             setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
                                           } catch (err) {}
+                                        }}
+                                        onPaste={async (e) => {
+                                          const items = e.clipboardData?.items;
+                                          if (!items) return;
+                                          for (let i = 0; i < items.length; i++) {
+                                            if (items[i].type.indexOf('image') !== -1) {
+                                              e.preventDefault();
+                                              e.stopPropagation();
+                                              const file = items[i].getAsFile();
+                                              if (file) {
+                                                const url = await uploadGenericImage(file, `cat_seo_${activeTab}_${index}`);
+                                                if (url) {
+                                                  try {
+                                                    const allData = JSON.parse(settings.categorySeo || '{}');
+                                                    const newSections = [...sections];
+                                                    newSections[index].img = url;
+                                                    allData[activeTab].seoContent = JSON.stringify(newSections);
+                                                    setSettings({ ...settings, categorySeo: JSON.stringify(allData) });
+                                                  } catch (err) {}
+                                                }
+                                              }
+                                              break;
+                                            }
+                                          }
                                         }}
                                         className="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm"
                                         placeholder="Hoặc dán URL ảnh vào đây..."
@@ -1359,6 +1414,24 @@ export default function Admin() {
                               type="text"
                               value={editingProduct.img}
                               onChange={(e) => setEditingProduct({ ...editingProduct, img: processImageUrl(e.target.value) })}
+                              onPaste={async (e) => {
+                                const items = e.clipboardData?.items;
+                                if (!items) return;
+                                for (let i = 0; i < items.length; i++) {
+                                  if (items[i].type.indexOf('image') !== -1) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    const file = items[i].getAsFile();
+                                    if (file) {
+                                      const url = await uploadGenericImage(file, `product_${editingProduct.id || 'new'}`);
+                                      if (url) {
+                                        setEditingProduct({ ...editingProduct, img: url });
+                                      }
+                                    }
+                                    break;
+                                  }
+                                }
+                              }}
                               className="w-full px-2 py-1 text-xs border border-zinc-300 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
                               placeholder="Hoặc dán link ảnh..."
                             />
@@ -1433,6 +1506,24 @@ export default function Admin() {
                                   type="text"
                                   value={editingProduct.img}
                                   onChange={(e) => setEditingProduct({ ...editingProduct, img: processImageUrl(e.target.value) })}
+                                  onPaste={async (e) => {
+                                    const items = e.clipboardData?.items;
+                                    if (!items) return;
+                                    for (let i = 0; i < items.length; i++) {
+                                      if (items[i].type.indexOf('image') !== -1) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        const file = items[i].getAsFile();
+                                        if (file) {
+                                          const url = await uploadGenericImage(file, `product_${editingProduct.id || 'new'}`);
+                                          if (url) {
+                                            setEditingProduct({ ...editingProduct, img: url });
+                                          }
+                                        }
+                                        break;
+                                      }
+                                    }
+                                  }}
                                   className="w-full px-2 py-1 text-xs border border-zinc-300 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
                                   placeholder="Hoặc dán link ảnh..."
                                 />
@@ -1656,17 +1747,59 @@ export default function Admin() {
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-zinc-500 mb-1">Hình ảnh minh họa (URL)</label>
-                          <input
-                            type="text"
-                            value={section.img}
-                            onChange={(e) => {
-                              const newSections = [...newsSections];
-                              newSections[index].img = e.target.value;
-                              setNewsSections(newSections);
-                            }}
-                            className="w-full px-3 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
-                            placeholder="https://..."
-                          />
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={section.img}
+                              onChange={(e) => {
+                                const newSections = [...newsSections];
+                                newSections[index].img = e.target.value;
+                                setNewsSections(newSections);
+                              }}
+                              onPaste={async (e) => {
+                                const items = e.clipboardData?.items;
+                                if (!items) return;
+                                for (let i = 0; i < items.length; i++) {
+                                  if (items[i].type.indexOf('image') !== -1) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    const file = items[i].getAsFile();
+                                    if (file) {
+                                      const url = await uploadGenericImage(file, `news_section_${index}`);
+                                      if (url) {
+                                        const newSections = [...newsSections];
+                                        newSections[index].img = url;
+                                        setNewsSections(newSections);
+                                      }
+                                    }
+                                    break;
+                                  }
+                                }
+                              }}
+                              className="flex-1 px-3 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
+                              placeholder="https://..."
+                            />
+                            <label className="flex items-center justify-center px-4 py-2 bg-zinc-100 border border-zinc-300 rounded-lg cursor-pointer hover:bg-zinc-200 transition-colors text-sm text-zinc-700 whitespace-nowrap">
+                              <span>Tải ảnh lên</span>
+                              <input 
+                                type="file" 
+                                accept="image/*" 
+                                className="hidden" 
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) {
+                                    const url = await uploadGenericImage(file, `news_section_${index}`);
+                                    if (url) {
+                                      const newSections = [...newsSections];
+                                      newSections[index].img = url;
+                                      setNewsSections(newSections);
+                                    }
+                                  }
+                                }} 
+                                disabled={uploading} 
+                              />
+                            </label>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1687,6 +1820,24 @@ export default function Admin() {
                       onChange={(e) => {
                         if (editingNews) {
                           setEditingNews({ ...editingNews, img: e.target.value });
+                        }
+                      }}
+                      onPaste={async (e) => {
+                        const items = e.clipboardData?.items;
+                        if (!items) return;
+                        for (let i = 0; i < items.length; i++) {
+                          if (items[i].type.indexOf('image') !== -1) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const file = items[i].getAsFile();
+                            if (file && editingNews) {
+                              const url = await uploadGenericImage(file, `news_${editingNews.id}`);
+                              if (url) {
+                                setEditingNews({ ...editingNews, img: url });
+                              }
+                            }
+                            break;
+                          }
                         }
                       }}
                       placeholder="URL hình ảnh"

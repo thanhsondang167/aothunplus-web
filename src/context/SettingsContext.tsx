@@ -165,7 +165,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     fetch('/api/settings')
       .then(res => res.json())
-      .then(data => {
+      .then((data: any) => {
         if (data && Object.keys(data).length > 0) {
           setSettings(prev => ({ ...prev, ...data }));
         }
